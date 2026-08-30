@@ -1,4 +1,4 @@
-# FaceRecognition (离线端侧人脸识别 Android App)
+# InsightFace-Android-NCNN (离线端侧人脸识别 Android App)
 
 基于 **NCNN + SCRFD + MobileFaceNet** 的 Android 高性能离线人脸识别与 1:1 人脸核验系统。使用现代 **Jetpack Compose (Material 3)** 构建 UI，纯端侧离线计算，无需联网，保护用户生物特征隐私。
 
@@ -54,7 +54,7 @@ flowchart LR
 ## 📂 项目结构
 
 ```
-FaceRecognition/
+InsightFace-Android-NCNN/
 ├── app/
 │   ├── src/main/
 │   │   ├── assets/                      # NCNN 模型权重与结构文件

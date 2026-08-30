@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "FaceRecognition"
+rootProject.name = "InsightFace-Android-NCNN"
 include(":app")
