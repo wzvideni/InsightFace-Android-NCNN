@@ -1,6 +1,7 @@
 #include "FaceRecognizer.h"
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <cpu.h>
 
 FaceRecognizer::FaceRecognizer() = default;
@@ -53,18 +54,20 @@ int FaceRecognizer::extractFeature(const unsigned char *aligned_rgb_112, std::ve
     }
 
     int dim = out.w;
-    feature.resize(dim);
+    feature.resize(static_cast<size_t>(dim));
+    const float* out_ptr = out;
 
     float sum_sq = 0.0f;
-    for (int i = 0; i < dim; ++i) {
-        feature[i] = out[i];
-        sum_sq += (out[i] * out[i]);
+    for (size_t i = 0; i < static_cast<size_t>(dim); ++i) {
+        float val = *(out_ptr + i);
+        feature[i] = val;
+        sum_sq += (val * val);
     }
 
     float norm = std::sqrt(sum_sq);
     if (norm > 1e-6f) {
-        for (int i = 0; i < dim; ++i) {
-            feature[i] /= norm;
+        for (float &val : feature) {
+            val /= norm;
         }
     }
 
@@ -76,11 +79,7 @@ float FaceRecognizer::calculateSimilarity(const std::vector<float> &f1, const st
         return 0.0f;
     }
 
-    float dot = 0.0f;
-    const size_t len = f1.size();
-    for (size_t i = 0; i < len; ++i) {
-        dot += (f1[i] * f2[i]);
-    }
+    float dot = std::inner_product(f1.begin(), f1.end(), f2.begin(), 0.0f);
 
     // Similarity clamped to [0.0, 1.0]
     return std::clamp(dot, 0.0f, 1.0f);
