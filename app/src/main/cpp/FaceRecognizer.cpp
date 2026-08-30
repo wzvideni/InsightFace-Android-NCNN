@@ -1,4 +1,5 @@
 #include "FaceRecognizer.h"
+#include <algorithm>
 #include <cmath>
 #include <cpu.h>
 
@@ -9,6 +10,9 @@ FaceRecognizer::~FaceRecognizer() {
 }
 
 int FaceRecognizer::init(AAssetManager *mgr, bool use_gpu) {
+    if (mgr == nullptr) {
+        return -1;
+    }
     net.clear();
     ncnn::set_cpu_powersave(2);
     ncnn::set_omp_num_threads(ncnn::get_big_cpu_count());
@@ -16,6 +20,8 @@ int FaceRecognizer::init(AAssetManager *mgr, bool use_gpu) {
     net.opt = ncnn::Option();
 #if NCNN_VULKAN
     net.opt.use_vulkan_compute = use_gpu;
+#else
+    (void)use_gpu;
 #endif
     net.opt.num_threads = ncnn::get_big_cpu_count();
 
@@ -30,6 +36,10 @@ int FaceRecognizer::init(AAssetManager *mgr, bool use_gpu) {
 
 int FaceRecognizer::extractFeature(const unsigned char *aligned_rgb_112, std::vector<float> &feature) {
     feature.clear();
+    if (aligned_rgb_112 == nullptr) {
+        return -1;
+    }
+
     ncnn::Mat in = ncnn::Mat::from_pixels(aligned_rgb_112, ncnn::Mat::PIXEL_RGB, 112, 112);
 
     ncnn::Extractor ex = net.create_extractor();
@@ -46,14 +56,14 @@ int FaceRecognizer::extractFeature(const unsigned char *aligned_rgb_112, std::ve
     feature.resize(dim);
 
     float sum_sq = 0.0f;
-    for (int i = 0; i < dim; i++) {
+    for (int i = 0; i < dim; ++i) {
         feature[i] = out[i];
         sum_sq += out[i] * out[i];
     }
 
     float norm = std::sqrt(sum_sq);
     if (norm > 1e-6f) {
-        for (int i = 0; i < dim; i++) {
+        for (int i = 0; i < dim; ++i) {
             feature[i] /= norm;
         }
     }
@@ -67,10 +77,11 @@ float FaceRecognizer::calculateSimilarity(const std::vector<float> &f1, const st
     }
 
     float dot = 0.0f;
-    for (size_t i = 0; i < f1.size(); i++) {
+    const size_t len = f1.size();
+    for (size_t i = 0; i < len; ++i) {
         dot += f1[i] * f2[i];
     }
 
-    // Similarity clamped to [0.0, 1.0] or [-1.0, 1.0]
-    return std::max(0.0f, std::min(1.0f, dot));
+    // Similarity clamped to [0.0, 1.0]
+    return std::clamp(dot, 0.0f, 1.0f);
 }

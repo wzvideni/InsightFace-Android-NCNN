@@ -2,15 +2,20 @@
 #define FACE_ALIGNMENT_H
 
 #include "FaceDetector.h"
-#include <vector>
 #include <algorithm>
 #include <cmath>
 
 class FaceAlignment {
 public:
+    FaceAlignment() = delete;
+
     static inline void alignFace112(const unsigned char* src_rgb, int src_w, int src_h,
                                     const FacePoint landmarks[5], unsigned char* out_rgb_112)
     {
+        if (src_rgb == nullptr || landmarks == nullptr || out_rgb_112 == nullptr || src_w <= 0 || src_h <= 0) {
+            return;
+        }
+
         // InsightFace 112x112 reference landmarks
         const float dst[5][2] = {
             {38.2946f, 51.6963f}, // left eye
@@ -20,10 +25,15 @@ public:
             {70.7299f, 92.2041f}  // right mouth
         };
 
-        float M00 = 0, M02 = 0, M03 = 0;
-        float r0 = 0, r1 = 0, r2 = 0, r3 = 0;
+        float M00 = 0.0f;
+        float M02 = 0.0f;
+        float M03 = 0.0f;
+        float r0 = 0.0f;
+        float r1 = 0.0f;
+        float r2 = 0.0f;
+        float r3 = 0.0f;
 
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 5; ++i) {
             float u = dst[i][0];
             float v = dst[i][1];
             float x = landmarks[i].x;
@@ -40,7 +50,10 @@ public:
         }
 
         float K = M00 - (M02 * M02 + M03 * M03) / 5.0f;
-        float a = 1.0f, b = 0.0f, c = 0.0f, d = 0.0f;
+        float a = 1.0f;
+        float b = 0.0f;
+        float c = 0.0f;
+        float d = 0.0f;
 
         if (std::abs(K) > 1e-6f) {
             a = (r0 - (M02 * r2 + M03 * r3) / 5.0f) / K;
@@ -49,24 +62,22 @@ public:
             d = (r3 - M03 * a + M02 * b) / 5.0f;
         }
 
-        for (int v = 0; v < 112; v++) {
-            for (int u = 0; u < 112; u++) {
-                float sx = a * (float)u + b * (float)v + c;
-                float sy = -b * (float)u + a * (float)v + d;
+        for (int v = 0; v < 112; ++v) {
+            for (int u = 0; u < 112; ++u) {
+                float sx = a * static_cast<float>(u) + b * static_cast<float>(v) + c;
+                float sy = -b * static_cast<float>(u) + a * static_cast<float>(v) + d;
 
-                // Bilinear sample
-                if (sx < 0.0f) sx = 0.0f;
-                if (sy < 0.0f) sy = 0.0f;
-                if (sx > (float)src_w - 1.001f) sx = (float)src_w - 1.001f;
-                if (sy > (float)src_h - 1.001f) sy = (float)src_h - 1.001f;
+                // Bilinear sample clamp
+                sx = std::clamp(sx, 0.0f, static_cast<float>(src_w) - 1.001f);
+                sy = std::clamp(sy, 0.0f, static_cast<float>(src_h) - 1.001f);
 
-                int x0 = (int)sx;
-                int y0 = (int)sy;
+                int x0 = static_cast<int>(sx);
+                int y0 = static_cast<int>(sy);
                 int x1 = x0 + 1;
                 int y1 = y0 + 1;
 
-                float fx = sx - (float)x0;
-                float fy = sy - (float)y0;
+                float fx = sx - static_cast<float>(x0);
+                float fy = sy - static_cast<float>(y0);
 
                 float w00 = (1.0f - fx) * (1.0f - fy);
                 float w01 = fx * (1.0f - fy);
@@ -79,9 +90,12 @@ public:
                 const unsigned char* p11 = src_rgb + (y1 * src_w + x1) * 3;
 
                 unsigned char* out_pixel = out_rgb_112 + (v * 112 + u) * 3;
-                for (int ch = 0; ch < 3; ch++) {
-                    float val = p00[ch] * w00 + p01[ch] * w01 + p10[ch] * w10 + p11[ch] * w11;
-                    out_pixel[ch] = (unsigned char)std::min(255.0f, std::max(0.0f, val));
+                for (int ch = 0; ch < 3; ++ch) {
+                    float val = static_cast<float>(p00[ch]) * w00 +
+                                static_cast<float>(p01[ch]) * w01 +
+                                static_cast<float>(p10[ch]) * w10 +
+                                static_cast<float>(p11[ch]) * w11;
+                    out_pixel[ch] = static_cast<unsigned char>(std::clamp(val, 0.0f, 255.0f));
                 }
             }
         }

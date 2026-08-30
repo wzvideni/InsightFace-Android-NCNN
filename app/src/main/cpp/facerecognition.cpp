@@ -14,11 +14,18 @@
 #define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
-static std::unique_ptr<FaceDetector> g_detector;
-static std::unique_ptr<FaceRecognizer> g_recognizer;
+namespace {
 
-static bool bitmapToRgb(JNIEnv* env, jobject bitmap, std::vector<unsigned char>& rgb_data, int& width, int& height)
+std::unique_ptr<FaceDetector> g_detector;
+std::unique_ptr<FaceRecognizer> g_recognizer;
+
+bool bitmapToRgb(JNIEnv* env, jobject bitmap, std::vector<unsigned char>& rgb_data, int& width, int& height)
 {
+    if (bitmap == nullptr) {
+        LOGE("Bitmap is null");
+        return false;
+    }
+
     AndroidBitmapInfo info;
     if (AndroidBitmap_getInfo(env, bitmap, &info) < 0) {
         LOGE("Failed to get bitmap info");
@@ -30,21 +37,26 @@ static bool bitmapToRgb(JNIEnv* env, jobject bitmap, std::vector<unsigned char>&
         return false;
     }
 
-    width = info.width;
-    height = info.height;
-    rgb_data.resize(width * height * 3);
+    width = static_cast<int>(info.width);
+    height = static_cast<int>(info.height);
+    if (width <= 0 || height <= 0) {
+        LOGE("Invalid bitmap dimensions: %dx%d", width, height);
+        return false;
+    }
+
+    rgb_data.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * 3);
 
     void* pixels = nullptr;
-    if (AndroidBitmap_lockPixels(env, bitmap, &pixels) < 0) {
+    if (AndroidBitmap_lockPixels(env, bitmap, &pixels) < 0 || pixels == nullptr) {
         LOGE("Failed to lock bitmap pixels");
         return false;
     }
 
     const auto* rgba = static_cast<const unsigned char*>(pixels);
-    for (int y = 0; y < height; y++) {
+    for (int y = 0; y < height; ++y) {
         const unsigned char* row_rgba = rgba + y * info.stride;
         unsigned char* row_rgb = rgb_data.data() + y * width * 3;
-        for (int x = 0; x < width; x++) {
+        for (int x = 0; x < width; ++x) {
             row_rgb[x * 3 + 0] = row_rgba[x * 4 + 0]; // R
             row_rgb[x * 3 + 1] = row_rgba[x * 4 + 1]; // G
             row_rgb[x * 3 + 2] = row_rgba[x * 4 + 2]; // B
@@ -55,15 +67,22 @@ static bool bitmapToRgb(JNIEnv* env, jobject bitmap, std::vector<unsigned char>&
     return true;
 }
 
+} // namespace
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_wzvideni_facerecognition_face_FaceEngine_nativeInit(
     JNIEnv* env,
-    jobject /* this */,
+    jobject /* thiz */,
     jobject assetManager)
 {
-    AAssetManager* mgr = AAssetManager_fromJava(env, assetManager);
-    if (!mgr) {
+    if (assetManager == nullptr) {
         LOGE("AssetManager is null");
+        return JNI_FALSE;
+    }
+
+    AAssetManager* mgr = AAssetManager_fromJava(env, assetManager);
+    if (mgr == nullptr) {
+        LOGE("Failed to get native AssetManager");
         return JNI_FALSE;
     }
 
@@ -86,7 +105,7 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeInit(
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_wzvideni_facerecognition_face_FaceEngine_nativeDetect(
     JNIEnv* env,
-    jobject /* this */,
+    jobject /* thiz */,
     jobject bitmap,
     jfloat scoreThresh,
     jfloat nmsThresh)
@@ -96,8 +115,14 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeDetect(
         return nullptr;
     }
 
+    if (bitmap == nullptr) {
+        LOGE("Bitmap is null");
+        return nullptr;
+    }
+
     std::vector<unsigned char> rgb_data;
-    int width = 0, height = 0;
+    int width = 0;
+    int height = 0;
     if (!bitmapToRgb(env, bitmap, rgb_data, width, height)) {
         return nullptr;
     }
@@ -106,24 +131,26 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeDetect(
     g_detector->detect(rgb_data.data(), width, height, faceboxes, scoreThresh, nmsThresh);
 
     jclass faceInfoClass = env->FindClass("com/wzvideni/facerecognition/face/FaceInfo");
-    if (!faceInfoClass) {
+    if (faceInfoClass == nullptr) {
         LOGE("Cannot find class com/wzvideni/facerecognition/face/FaceInfo");
         return nullptr;
     }
 
     jmethodID constructor = env->GetMethodID(faceInfoClass, "<init>", "(FFFFF[F)V");
-    if (!constructor) {
+    if (constructor == nullptr) {
         LOGE("Cannot find constructor for FaceInfo");
+        env->DeleteLocalRef(faceInfoClass);
         return nullptr;
     }
 
-    jobjectArray resultArray = env->NewObjectArray((jsize)faceboxes.size(), faceInfoClass, nullptr);
-    for (size_t i = 0; i < faceboxes.size(); i++) {
-        const FaceBox& box = faceboxes[i];
+    const auto boxCount = static_cast<jsize>(faceboxes.size());
+    jobjectArray resultArray = env->NewObjectArray(boxCount, faceInfoClass, nullptr);
+    for (jsize i = 0; i < boxCount; ++i) {
+        const FaceBox& box = faceboxes[static_cast<size_t>(i)];
 
         jfloatArray landmarksArray = env->NewFloatArray(10);
         float kps[10];
-        for (int k = 0; k < 5; k++) {
+        for (int k = 0; k < 5; ++k) {
             kps[k * 2] = box.landmarks[k].x;
             kps[k * 2 + 1] = box.landmarks[k].y;
         }
@@ -140,23 +167,29 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeDetect(
             landmarksArray
         );
 
-        env->SetObjectArrayElement(resultArray, (jsize)i, faceObj);
+        env->SetObjectArrayElement(resultArray, i, faceObj);
         env->DeleteLocalRef(landmarksArray);
         env->DeleteLocalRef(faceObj);
     }
 
+    env->DeleteLocalRef(faceInfoClass);
     return resultArray;
 }
 
 extern "C" JNIEXPORT jfloatArray JNICALL
 Java_com_wzvideni_facerecognition_face_FaceEngine_nativeExtractFeature(
     JNIEnv* env,
-    jobject /* this */,
+    jobject /* thiz */,
     jobject bitmap,
     jfloatArray landmarks)
 {
     if (!g_recognizer) {
         LOGE("Recognizer is not initialized");
+        return nullptr;
+    }
+
+    if (bitmap == nullptr || landmarks == nullptr) {
+        LOGE("Bitmap or landmarks array is null");
         return nullptr;
     }
 
@@ -167,15 +200,21 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeExtractFeature(
     }
 
     jfloat* kps_ptr = env->GetFloatArrayElements(landmarks, nullptr);
+    if (kps_ptr == nullptr) {
+        LOGE("Failed to get landmarks elements");
+        return nullptr;
+    }
+
     FacePoint pts[5];
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 5; ++i) {
         pts[i].x = kps_ptr[i * 2];
         pts[i].y = kps_ptr[i * 2 + 1];
     }
     env->ReleaseFloatArrayElements(landmarks, kps_ptr, JNI_ABORT);
 
     std::vector<unsigned char> rgb_data;
-    int width = 0, height = 0;
+    int width = 0;
+    int height = 0;
     if (!bitmapToRgb(env, bitmap, rgb_data, width, height)) {
         return nullptr;
     }
@@ -189,34 +228,44 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeExtractFeature(
         return nullptr;
     }
 
-    jfloatArray resultArray = env->NewFloatArray((jsize)feature.size());
-    env->SetFloatArrayRegion(resultArray, 0, (jsize)feature.size(), feature.data());
+    const auto featSize = static_cast<jsize>(feature.size());
+    jfloatArray resultArray = env->NewFloatArray(featSize);
+    env->SetFloatArrayRegion(resultArray, 0, featSize, feature.data());
     return resultArray;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_wzvideni_facerecognition_face_FaceEngine_nativeAlignFace(
     JNIEnv* env,
-    jobject /* this */,
+    jobject /* thiz */,
     jobject srcBitmap,
     jfloatArray landmarks,
     jobject dstBitmap)
 {
+    if (srcBitmap == nullptr || dstBitmap == nullptr || landmarks == nullptr) {
+        return JNI_FALSE;
+    }
+
     jsize len = env->GetArrayLength(landmarks);
     if (len < 10) {
         return JNI_FALSE;
     }
 
     jfloat* kps_ptr = env->GetFloatArrayElements(landmarks, nullptr);
+    if (kps_ptr == nullptr) {
+        return JNI_FALSE;
+    }
+
     FacePoint pts[5];
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 5; ++i) {
         pts[i].x = kps_ptr[i * 2];
         pts[i].y = kps_ptr[i * 2 + 1];
     }
     env->ReleaseFloatArrayElements(landmarks, kps_ptr, JNI_ABORT);
 
     std::vector<unsigned char> src_rgb;
-    int width = 0, height = 0;
+    int width = 0;
+    int height = 0;
     if (!bitmapToRgb(env, srcBitmap, src_rgb, width, height)) {
         return JNI_FALSE;
     }
@@ -230,15 +279,15 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeAlignFace(
     }
 
     void* dstPixels = nullptr;
-    if (AndroidBitmap_lockPixels(env, dstBitmap, &dstPixels) < 0) {
+    if (AndroidBitmap_lockPixels(env, dstBitmap, &dstPixels) < 0 || dstPixels == nullptr) {
         return JNI_FALSE;
     }
 
     auto* rgba = static_cast<unsigned char*>(dstPixels);
-    for (int y = 0; y < 112; y++) {
+    for (int y = 0; y < 112; ++y) {
         unsigned char* row_rgba = rgba + y * dstInfo.stride;
         const unsigned char* row_rgb = aligned_rgb.data() + y * 112 * 3;
-        for (int x = 0; x < 112; x++) {
+        for (int x = 0; x < 112; ++x) {
             row_rgba[x * 4 + 0] = row_rgb[x * 3 + 0]; // R
             row_rgba[x * 4 + 1] = row_rgb[x * 3 + 1]; // G
             row_rgba[x * 4 + 2] = row_rgb[x * 3 + 2]; // B
@@ -253,10 +302,14 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeAlignFace(
 extern "C" JNIEXPORT jfloat JNICALL
 Java_com_wzvideni_facerecognition_face_FaceEngine_nativeCompare(
     JNIEnv* env,
-    jobject /* this */,
+    jobject /* thiz */,
     jfloatArray feature1,
     jfloatArray feature2)
 {
+    if (feature1 == nullptr || feature2 == nullptr) {
+        return 0.0f;
+    }
+
     jsize len1 = env->GetArrayLength(feature1);
     jsize len2 = env->GetArrayLength(feature2);
     if (len1 != len2 || len1 == 0) {
@@ -265,6 +318,16 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeCompare(
 
     jfloat* f1_ptr = env->GetFloatArrayElements(feature1, nullptr);
     jfloat* f2_ptr = env->GetFloatArrayElements(feature2, nullptr);
+
+    if (f1_ptr == nullptr || f2_ptr == nullptr) {
+        if (f1_ptr != nullptr) {
+            env->ReleaseFloatArrayElements(feature1, f1_ptr, JNI_ABORT);
+        }
+        if (f2_ptr != nullptr) {
+            env->ReleaseFloatArrayElements(feature2, f2_ptr, JNI_ABORT);
+        }
+        return 0.0f;
+    }
 
     std::vector<float> v1(f1_ptr, f1_ptr + len1);
     std::vector<float> v2(f2_ptr, f2_ptr + len2);
@@ -278,7 +341,7 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeCompare(
 extern "C" JNIEXPORT void JNICALL
 Java_com_wzvideni_facerecognition_face_FaceEngine_nativeRelease(
     JNIEnv* /* env */,
-    jobject /* this */)
+    jobject /* thiz */)
 {
     g_detector.reset();
     g_recognizer.reset();
