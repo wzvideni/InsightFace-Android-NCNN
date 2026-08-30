@@ -9,8 +9,8 @@ class FaceAlignment {
 public:
     FaceAlignment() = delete;
 
-    static inline void alignFace112(const unsigned char* src_rgb, int src_w, int src_h,
-                                    const FacePoint landmarks[5], unsigned char* out_rgb_112)
+    static void alignFace112(const unsigned char* src_rgb, int src_w, int src_h,
+                             const FacePoint landmarks[5], unsigned char* out_rgb_112)
     {
         if (src_rgb == nullptr || landmarks == nullptr || out_rgb_112 == nullptr || src_w <= 0 || src_h <= 0) {
             return;
@@ -22,7 +22,7 @@ public:
             {73.5318f, 51.5014f}, // right eye
             {56.0252f, 71.7366f}, // nose
             {41.5493f, 92.3655f}, // left mouth
-            {70.7299f, 92.2041f}  // right mouth
+            {70.7299f, 92.2041f}, // right mouth
         };
 
         float M00 = 0.0f;
@@ -39,33 +39,33 @@ public:
             float x = landmarks[i].x;
             float y = landmarks[i].y;
 
-            M00 += (u * u + v * v);
+            M00 += ((u * u) + (v * v));
             M02 += u;
             M03 += v;
 
-            r0 += (u * x + v * y);
-            r1 += (v * x - u * y);
+            r0 += ((u * x) + (v * y));
+            r1 += ((v * x) - (u * y));
             r2 += x;
             r3 += y;
         }
 
-        float K = M00 - (M02 * M02 + M03 * M03) / 5.0f;
+        float K = M00 - (((M02 * M02) + (M03 * M03)) / 5.0f);
         float a = 1.0f;
         float b = 0.0f;
         float c = 0.0f;
         float d = 0.0f;
 
         if (std::abs(K) > 1e-6f) {
-            a = (r0 - (M02 * r2 + M03 * r3) / 5.0f) / K;
-            b = (r1 - (M03 * r2 - M02 * r3) / 5.0f) / K;
-            c = (r2 - M02 * a - M03 * b) / 5.0f;
-            d = (r3 - M03 * a + M02 * b) / 5.0f;
+            a = (r0 - (((M02 * r2) + (M03 * r3)) / 5.0f)) / K;
+            b = (r1 - (((M03 * r2) - (M02 * r3)) / 5.0f)) / K;
+            c = (r2 - (M02 * a) - (M03 * b)) / 5.0f;
+            d = ((r3 - (M03 * a)) + (M02 * b)) / 5.0f;
         }
 
         for (int v = 0; v < 112; ++v) {
             for (int u = 0; u < 112; ++u) {
-                float sx = a * static_cast<float>(u) + b * static_cast<float>(v) + c;
-                float sy = -b * static_cast<float>(u) + a * static_cast<float>(v) + d;
+                float sx = (a * static_cast<float>(u)) + (b * static_cast<float>(v)) + c;
+                float sy = (-b * static_cast<float>(u)) + (a * static_cast<float>(v)) + d;
 
                 // Bilinear sample clamp
                 sx = std::clamp(sx, 0.0f, static_cast<float>(src_w) - 1.001f);
@@ -84,17 +84,17 @@ public:
                 float w10 = (1.0f - fx) * fy;
                 float w11 = fx * fy;
 
-                const unsigned char* p00 = src_rgb + (y0 * src_w + x0) * 3;
-                const unsigned char* p01 = src_rgb + (y0 * src_w + x1) * 3;
-                const unsigned char* p10 = src_rgb + (y1 * src_w + x0) * 3;
-                const unsigned char* p11 = src_rgb + (y1 * src_w + x1) * 3;
+                const unsigned char* p00 = src_rgb + (((y0 * src_w) + x0) * 3);
+                const unsigned char* p01 = src_rgb + (((y0 * src_w) + x1) * 3);
+                const unsigned char* p10 = src_rgb + (((y1 * src_w) + x0) * 3);
+                const unsigned char* p11 = src_rgb + (((y1 * src_w) + x1) * 3);
 
-                unsigned char* out_pixel = out_rgb_112 + (v * 112 + u) * 3;
+                unsigned char* out_pixel = out_rgb_112 + (((v * 112) + u) * 3);
                 for (int ch = 0; ch < 3; ++ch) {
-                    float val = static_cast<float>(p00[ch]) * w00 +
-                                static_cast<float>(p01[ch]) * w01 +
-                                static_cast<float>(p10[ch]) * w10 +
-                                static_cast<float>(p11[ch]) * w11;
+                    float val = (static_cast<float>(p00[ch]) * w00) +
+                                (static_cast<float>(p01[ch]) * w01) +
+                                (static_cast<float>(p10[ch]) * w10) +
+                                (static_cast<float>(p11[ch]) * w11);
                     out_pixel[ch] = static_cast<unsigned char>(std::clamp(val, 0.0f, 255.0f));
                 }
             }

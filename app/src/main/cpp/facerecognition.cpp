@@ -44,7 +44,7 @@ bool bitmapToRgb(JNIEnv* env, jobject bitmap, std::vector<unsigned char>& rgb_da
         return false;
     }
 
-    rgb_data.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * 3);
+    rgb_data.resize((static_cast<size_t>(width) * static_cast<size_t>(height)) * 3);
 
     void* pixels = nullptr;
     if (AndroidBitmap_lockPixels(env, bitmap, &pixels) < 0 || pixels == nullptr) {
@@ -54,12 +54,12 @@ bool bitmapToRgb(JNIEnv* env, jobject bitmap, std::vector<unsigned char>& rgb_da
 
     const auto* rgba = static_cast<const unsigned char*>(pixels);
     for (int y = 0; y < height; ++y) {
-        const unsigned char* row_rgba = rgba + y * info.stride;
-        unsigned char* row_rgb = rgb_data.data() + y * width * 3;
+        const unsigned char* row_rgba = rgba + (y * info.stride);
+        unsigned char* row_rgb = rgb_data.data() + (y * width * 3);
         for (int x = 0; x < width; ++x) {
-            row_rgb[x * 3 + 0] = row_rgba[x * 4 + 0]; // R
-            row_rgb[x * 3 + 1] = row_rgba[x * 4 + 1]; // G
-            row_rgb[x * 3 + 2] = row_rgba[x * 4 + 2]; // B
+            row_rgb[(x * 3) + 0] = row_rgba[(x * 4) + 0]; // R
+            row_rgb[(x * 3) + 1] = row_rgba[(x * 4) + 1]; // G
+            row_rgb[(x * 3) + 2] = row_rgba[(x * 4) + 2]; // B
         }
     }
 
@@ -152,7 +152,7 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeDetect(
         float kps[10];
         for (int k = 0; k < 5; ++k) {
             kps[k * 2] = box.landmarks[k].x;
-            kps[k * 2 + 1] = box.landmarks[k].y;
+            kps[(k * 2) + 1] = box.landmarks[k].y;
         }
         env->SetFloatArrayRegion(landmarksArray, 0, 10, kps);
 
@@ -208,7 +208,7 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeExtractFeature(
     FacePoint pts[5];
     for (int i = 0; i < 5; ++i) {
         pts[i].x = kps_ptr[i * 2];
-        pts[i].y = kps_ptr[i * 2 + 1];
+        pts[i].y = kps_ptr[(i * 2) + 1];
     }
     env->ReleaseFloatArrayElements(landmarks, kps_ptr, JNI_ABORT);
 
@@ -219,7 +219,7 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeExtractFeature(
         return nullptr;
     }
 
-    std::vector<unsigned char> aligned_rgb(112 * 112 * 3);
+    std::vector<unsigned char> aligned_rgb((112 * 112) * 3);
     FaceAlignment::alignFace112(rgb_data.data(), width, height, pts, aligned_rgb.data());
 
     std::vector<float> feature;
@@ -259,7 +259,7 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeAlignFace(
     FacePoint pts[5];
     for (int i = 0; i < 5; ++i) {
         pts[i].x = kps_ptr[i * 2];
-        pts[i].y = kps_ptr[i * 2 + 1];
+        pts[i].y = kps_ptr[(i * 2) + 1];
     }
     env->ReleaseFloatArrayElements(landmarks, kps_ptr, JNI_ABORT);
 
@@ -270,7 +270,7 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeAlignFace(
         return JNI_FALSE;
     }
 
-    std::vector<unsigned char> aligned_rgb(112 * 112 * 3);
+    std::vector<unsigned char> aligned_rgb((112 * 112) * 3);
     FaceAlignment::alignFace112(src_rgb.data(), width, height, pts, aligned_rgb.data());
 
     AndroidBitmapInfo dstInfo;
@@ -285,13 +285,13 @@ Java_com_wzvideni_facerecognition_face_FaceEngine_nativeAlignFace(
 
     auto* rgba = static_cast<unsigned char*>(dstPixels);
     for (int y = 0; y < 112; ++y) {
-        unsigned char* row_rgba = rgba + y * dstInfo.stride;
-        const unsigned char* row_rgb = aligned_rgb.data() + y * 112 * 3;
+        unsigned char* row_rgba = rgba + (y * dstInfo.stride);
+        const unsigned char* row_rgb = aligned_rgb.data() + (y * 112 * 3);
         for (int x = 0; x < 112; ++x) {
-            row_rgba[x * 4 + 0] = row_rgb[x * 3 + 0]; // R
-            row_rgba[x * 4 + 1] = row_rgb[x * 3 + 1]; // G
-            row_rgba[x * 4 + 2] = row_rgb[x * 3 + 2]; // B
-            row_rgba[x * 4 + 3] = 255;                // A
+            row_rgba[(x * 4) + 0] = row_rgb[(x * 3) + 0]; // R
+            row_rgba[(x * 4) + 1] = row_rgb[(x * 3) + 1]; // G
+            row_rgba[(x * 4) + 2] = row_rgb[(x * 3) + 2]; // B
+            row_rgba[(x * 4) + 3] = 255;                // A
         }
     }
 

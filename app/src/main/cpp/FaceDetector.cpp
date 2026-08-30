@@ -68,11 +68,11 @@ ncnn::Mat generate_anchors(int base_size, const ncnn::Mat &ratios, const ncnn::M
             float rs_w = static_cast<float>(r_w) * scale;
             float rs_h = static_cast<float>(r_h) * scale;
 
-            float *anchor = anchors.row(i * num_scale + j);
-            anchor[0] = cx - rs_w * 0.5f;
-            anchor[1] = cy - rs_h * 0.5f;
-            anchor[2] = cx + rs_w * 0.5f;
-            anchor[3] = cy + rs_h * 0.5f;
+            float *anchor = anchors.row((i * num_scale) + j);
+            anchor[0] = cx - (rs_w * 0.5f);
+            anchor[1] = cy - (rs_h * 0.5f);
+            anchor[2] = cx + (rs_w * 0.5f);
+            anchor[3] = cy + (rs_h * 0.5f);
         }
     }
     return anchors;
@@ -97,7 +97,7 @@ void generate_proposals(const ncnn::Mat &anchors, int feat_stride, const ncnn::M
         for (int i = 0; i < h; ++i) {
             float anchor_x = anchor[0];
             for (int j = 0; j < w; ++j) {
-                int index = i * w + j;
+                int index = (i * w) + j;
                 float prob = score[index];
                 if (prob >= prob_threshold) {
                     float dx = bbox.channel(0)[index] * static_cast<float>(feat_stride);
@@ -105,8 +105,8 @@ void generate_proposals(const ncnn::Mat &anchors, int feat_stride, const ncnn::M
                     float dw = bbox.channel(2)[index] * static_cast<float>(feat_stride);
                     float dh = bbox.channel(3)[index] * static_cast<float>(feat_stride);
 
-                    float cx = anchor_x + anchor_w * 0.5f;
-                    float cy = anchor_y + anchor_h * 0.5f;
+                    float cx = anchor_x + (anchor_w * 0.5f);
+                    float cy = anchor_y + (anchor_h * 0.5f);
 
                     float x0 = cx - dx;
                     float y0 = cy - dy;
@@ -123,8 +123,8 @@ void generate_proposals(const ncnn::Mat &anchors, int feat_stride, const ncnn::M
                     if (!kps_blob.empty()) {
                         const ncnn::Mat kps = kps_blob.channel_range(q * 10, 10);
                         for (int k = 0; k < 5; ++k) {
-                            obj.landmarks[k].x = cx + kps.channel(k * 2)[index] * static_cast<float>(feat_stride);
-                            obj.landmarks[k].y = cy + kps.channel(k * 2 + 1)[index] * static_cast<float>(feat_stride);
+                            obj.landmarks[k].x = cx + (kps.channel(k * 2)[index] * static_cast<float>(feat_stride));
+                            obj.landmarks[k].y = cy + (kps.channel((k * 2) + 1)[index] * static_cast<float>(feat_stride));
                         }
                     }
 
@@ -195,10 +195,10 @@ int FaceDetector::detect(const unsigned char *rgb_data, int width, int height,
 
     ncnn::Mat in = ncnn::Mat::from_pixels_resize(rgb_data, ncnn::Mat::PIXEL_RGB, width, height, w, h);
 
-    int wpad = (w + 31) / 32 * 32 - w;
-    int hpad = (h + 31) / 32 * 32 - h;
+    int wpad = (((w + 31) / 32) * 32) - w;
+    int hpad = (((h + 31) / 32) * 32) - h;
     ncnn::Mat in_pad;
-    ncnn::copy_make_border(in, in_pad, hpad / 2, hpad - hpad / 2, wpad / 2, wpad - wpad / 2, ncnn::BORDER_CONSTANT, 0.0f);
+    ncnn::copy_make_border(in, in_pad, hpad / 2, hpad - (hpad / 2), wpad / 2, wpad - (wpad / 2), ncnn::BORDER_CONSTANT, 0.0f);
 
     const float mean_vals[3] = {127.5f, 127.5f, 127.5f};
     const float norm_vals[3] = {1.0f / 128.0f, 1.0f / 128.0f, 1.0f / 128.0f};

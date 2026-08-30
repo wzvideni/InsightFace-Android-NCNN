@@ -58,7 +58,7 @@ int FaceRecognizer::extractFeature(const unsigned char *aligned_rgb_112, std::ve
     float sum_sq = 0.0f;
     for (int i = 0; i < dim; ++i) {
         feature[i] = out[i];
-        sum_sq += out[i] * out[i];
+        sum_sq += (out[i] * out[i]);
     }
 
     float norm = std::sqrt(sum_sq);
@@ -79,7 +79,7 @@ float FaceRecognizer::calculateSimilarity(const std::vector<float> &f1, const st
     float dot = 0.0f;
     const size_t len = f1.size();
     for (size_t i = 0; i < len; ++i) {
-        dot += f1[i] * f2[i];
+        dot += (f1[i] * f2[i]);
     }
 
     // Similarity clamped to [0.0, 1.0]
