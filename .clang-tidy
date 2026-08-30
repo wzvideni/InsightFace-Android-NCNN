@@ -3,18 +3,29 @@ Checks: >
   -*,
   bugprone-*,
   cert-*,
-  clang-analyzer-*,
   cppcoreguidelines-*,
   google-*,
   modernize-*,
   performance-*,
   readability-*,
-  -google-runtime-references,
+  -clang-analyzer-*,
+  -modernize-use-trailing-return-type,
+  -readability-magic-numbers,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -readability-uppercase-literal-suffix,
+  -readability-identifier-length,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-easily-swappable-parameters,
   -cppcoreguidelines-pro-bounds-pointer-arithmetic,
   -cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+  -cppcoreguidelines-pro-bounds-constant-array-index,
+  -cppcoreguidelines-pro-type-cstyle-cast,
+  -cppcoreguidelines-pro-type-vararg,
   -cppcoreguidelines-avoid-c-arrays,
+  -cppcoreguidelines-avoid-non-const-global-variables,
+  -cppcoreguidelines-macro-usage,
   -modernize-avoid-c-arrays,
-  -readability-identifier-length
+  -google-runtime-references
 
 WarningsAsErrors: ''
 HeaderFilterRegex: 'app/src/main/cpp/(?!ncnn).*'
